@@ -1,16 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-
-function App() {
-  return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#16110d', color: '#f1e8da', fontFamily: 'Georgia, serif' }}>
-      <p style={{ fontSize: '2rem', fontStyle: 'italic' }}>linger</p>
-    </main>
-  );
-}
+import { App } from './App';
+import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 );
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // offline play is a bonus, not a requirement
+    });
+  });
+}

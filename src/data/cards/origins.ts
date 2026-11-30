@@ -1,0 +1,82 @@
+import { deck, rank, talk, wild, wyr } from '../dsl';
+
+export default deck('origins', [
+  // ── Talk · light ──────────────────────────────────────────────
+  talk(1, "What's a food from your childhood you still crave and can't find done right anywhere?"),
+  talk(1, "What's a word or phrase your family used that you later learned nobody else says?"),
+  talk(1, 'What was the best hiding spot in the home you grew up in?'),
+  talk(1, 'What did teenagers where you grew up do on a Friday night?'),
+  talk(1, "What's a smell that drops you straight back into your childhood home?"),
+  talk(1, 'What house rule did you grow up with that your friends thought was strange?'),
+  talk(1, "What's the most local thing about where you're from: a dish, a saying, a rivalry?"),
+  talk(1, "Which relative told the best stories, and what's one you still remember?"),
+  talk(1, 'What snack from where you grew up would you make everyone here try?'),
+  talk(1, 'What did a typical Saturday look like for you at ten years old?'),
+  talk(1, "What's a family holiday tradition you'd defend to anyone?"),
+  talk(1, "What's the most overrated thing about your hometown, and the most underrated?"),
+  talk(1, 'What song was always playing in your house growing up?'),
+  talk(1, "What did the people who raised you do that you swore you'd never do, and now do?"),
+  talk(1, "What's the furthest your family ever traveled together, and how did it go?"),
+  talk(1, 'Who was the best cook in your family, and what was their signature dish?'),
+  talk(1, "What's a word from a language you grew up around that English badly needs?"),
+  talk(1, 'What was the local legend in your neighborhood growing up: a house, a rumor, a story?'),
+  talk(1, 'What did every kid where you grew up do that would horrify parents today?'),
+  talk(1, "What's a phrase someone who raised you said so often you can still hear it?"),
+  talk(1, "What's a sibling, cousin or childhood friend story that still makes you laugh?"),
+  talk(1, "What's something your hometown does better than anywhere you've lived since?"),
+
+  // ── Talk · medium ─────────────────────────────────────────────
+  talk(2, "What did you only notice about where you grew up after you'd been gone a few years?"),
+  talk(2, 'How did your family fight when you were a kid, and how do you fight now?'),
+  talk(2, 'How did your family show love without ever saying it out loud?'),
+  talk(2, "What's a family story that gets retold every holiday, and how much of it is true?"),
+  talk(2, 'Who in your family are you most like, and when did you first notice?'),
+  talk(2, 'When did you first realize your family did things differently from other families?'),
+  talk(2, 'What part of your culture did you push away as a kid and come back to later?'),
+  talk(2, "What's one thing a partner should understand about your family before meeting them?"),
+  talk(2, 'What was the first place that made your hometown feel small?'),
+  talk(2, 'What was the moment a new city first started to feel like home?'),
+  talk(2, 'What do you secretly miss about where you grew up?'),
+  talk(2, "What's a language you wish you spoke better, and who would you talk to first?"),
+  talk(2, "What did you inherit from your family, a habit, a temper, a recipe, that you'd keep?"),
+  talk(2, 'What work did your grandparents do, and how much of them shows up in yours?'),
+  talk(2, 'When you go home for the holidays, which version of you shows up?'),
+  talk(2, "What's an unspoken rule in your family that everyone follows and nobody mentions?"),
+  talk(2, 'What did your family get right that you plan to copy?'),
+  talk(2, "What's a tradition you've started that your family never had?"),
+  talk(2, "What's the home you think about most, and which room do you picture?"),
+  talk(2, 'What counted as rich where you grew up, and what counts now?'),
+  talk(2, 'What was dinner like in your house: who sat where, who talked, what was off-limits?'),
+
+  // ── Talk · deep ───────────────────────────────────────────────
+  talk(3, "What's something the people who raised you gave up so you could have the life you have?"),
+  talk(3, 'What do you wish the people who raised you had said to you, and might they still?'),
+  talk(3, "What's something about your family you've only told a few people?"),
+  talk(3, 'How are you living the life your parents hoped for, and how are you not?'),
+  talk(3, 'What did you have to unlearn after leaving home?'),
+  talk(3, 'When did you first see one of your parents as just a person?', { also: ['deep'] }),
+  talk(3, 'What part of where you come from are you still making peace with?'),
+  talk(3, 'Which family pattern are you trying hardest to break?'),
+  talk(3, 'What was passed down to you that you want to pass on?'),
+  talk(3, 'What did moving away cost you, and was it worth it?'),
+  talk(3, "Where do you feel like you most belong, and is it where you're from?"),
+  talk(3, "What story from your family's past explains a lot about you?"),
+  talk(3, "What question do you wish you'd asked a grandparent while you still could?"),
+  talk(3, "What's something your family is proud of that you're quietly not, or the reverse?"),
+
+  // ── Would you rather ──────────────────────────────────────────
+  wyr(1, 'Eat only your childhood comfort food for a year', 'Never eat it again'),
+  wyr(1, 'Live next door to your whole family', 'Live a long flight away from all of them'),
+  wyr(2, 'Raise kids exactly where you grew up', 'Raise them somewhere you have no roots'),
+  wyr(2, 'Speak every language fluently except your first', 'Only ever speak your first language'),
+
+  // ── Rank ──────────────────────────────────────────────────────
+  rank(1, 'Best part of going home', ['A home-cooked meal', 'Your old bedroom', 'Old friends', 'Leaving again']),
+  rank(1, 'Childhood summer essentials', ['A bike', 'A body of water', 'A best friend', 'No supervision']),
+  rank(1, 'Best seat at a family gathering', ['Kids table', 'Next to the food', 'Next to the funny relative', 'Out in the car']),
+  rank(2, 'What shaped you most growing up', ['The people who raised you', 'Your friends', 'Your school', 'Where you lived']),
+
+  // Wild cards
+  wild(1, 'Everyone teaches the group one word or phrase from where they grew up.'),
+  wild(2, 'Go around the circle: name a dish from your childhood and the person who made it best.'),
+]);
