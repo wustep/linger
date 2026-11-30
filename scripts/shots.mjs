@@ -1,18 +1,25 @@
 /**
  * Screenshots for the README / PR. Run the dev server, then:
- *   node scripts/shots.mjs http://localhost:5173 shots
+ *   node scripts/shots.mjs http://localhost:5173 shots            # everything
+ *   node scripts/shots.mjs http://localhost:5173 shots hotseat    # just Hot Seat
  * Needs Playwright (npx playwright install chromium) — not a project dependency.
  */
 import { mkdirSync } from 'node:fs';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
 const out = process.argv[3] ?? 'shots';
+const only = process.argv[4];
 mkdirSync(out, { recursive: true });
 
 const { chromium } = await import('playwright');
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-export async function run(page, { base, out, desktop = false }) {
+export async function run(page, opts) {
+  if (only !== 'hotseat') await conversationAndTrivia(page, opts);
+  await hotSeat(page, opts);
+}
+
+async function conversationAndTrivia(page, { base, out, desktop = false }) {
   const tag = desktop ? 'desktop' : 'phone';
   const shot = (name) => page.screenshot({ path: `${out}/${tag}-${name}.png` });
   const wait = (ms) => page.waitForTimeout(ms);
@@ -125,6 +132,74 @@ export async function run(page, { base, out, desktop = false }) {
   await page.getByRole('button', { name: /Priya/ }).click();
   await wait(400);
   await shot('15-trivia-who-won');
+}
+
+async function hotSeat(page, { base, out, desktop = false }) {
+  const tag = desktop ? 'desktop' : 'phone';
+  const wait = (ms) => page.waitForTimeout(ms);
+  const shot = async (name) => {
+    await page.evaluate(() => document.activeElement?.blur());
+    await wait(150);
+    await page.screenshot({ path: `${out}/${tag}-${name}.png` });
+  };
+  const next = async () => {
+    await page.locator('.play-foot .btn-primary').click();
+    await wait(2000);
+  };
+
+  await page.goto(`${base}/`);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('linger:played', 'true');
+  });
+  await page.reload();
+  await wait(700);
+  await shot('16-home-modes');
+
+  await page.getByRole('radio', { name: 'Hot Seat' }).click();
+  for (const n of ['Maya', 'Theo', 'Priya', 'Sam']) {
+    await page.getByLabel('Player name').fill(n);
+    await page.getByLabel('Player name').press('Enter');
+  }
+  await page.getByLabel('Player name').blur();
+  await wait(400);
+  await shot('17-hotseat-setup');
+
+  // a turn with a light card, a deep card, then the room
+  await page.evaluate(async () => {
+    const { HOT_SEAT_CARDS } = await import('/src/data/hotseat/cards.ts');
+    const { startHotSeat } = await import('/src/lib/hotseat.ts');
+    const players = JSON.parse(localStorage.getItem('linger:players'));
+    const game = startHotSeat(HOT_SEAT_CARDS, players, { seed: 'shots', length: 3, depth: 'ramp' });
+    const find = (t) => HOT_SEAT_CARDS.find((c) => c.kind === 'ask' && c.text.startsWith(t)).id;
+    game.turn = {
+      player: players[1].id,
+      cards: [find('What are you quietly great at'), find('What do you think this group gets wrong'), 'room'],
+      pos: -1,
+      passed: false,
+    };
+    game.sat = { [players[0].id]: 1 };
+    game.n = 2;
+    localStorage.setItem('linger:hotseat', JSON.stringify(game));
+  });
+  await page.goto(`${base}/#/hotseat/play`);
+  await page.reload();
+  await wait(2300);
+  await shot('18-hotseat-seat');
+  await page.getByRole('button', { name: /take the seat/ }).click();
+  await wait(1400);
+  await shot('19-hotseat-question');
+  await next();
+  await shot('20-hotseat-deep');
+  await page.keyboard.press('f');
+  await wait(1200);
+  await shot('21-hotseat-follow-up');
+  await page.keyboard.press('f');
+  await wait(900);
+  await next();
+  await shot('22-hotseat-room');
+  await next();
+  await shot('23-hotseat-next-seat');
 }
 
 for (const desktop of [false, true]) {

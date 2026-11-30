@@ -1,7 +1,8 @@
-import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Deck, type DeckItem } from '../components/Deck';
 import { TriviaBack, TriviaFront } from '../components/Faces';
-import { ArrowRight, Check, ChevronLeft, Close } from '../components/Icons';
+import { ArrowRight, Check, ChevronLeft } from '../components/Icons';
+import { PlayerList } from '../components/Players';
 import { TRIVIA_CATEGORIES, TRIVIA_CAT_BY_ID } from '../data/trivia/cats';
 import type { TriviaCard, TriviaCatId } from '../data/trivia/schema';
 import { formatAnswer, leaders, MAX_PLAYERS, type Player, scores, type TriviaSession, toggleWinner } from '../lib/trivia';
@@ -36,18 +37,12 @@ export function TriviaHome({
   onMode: (m: Mode) => void;
   onHelp: () => void;
 }) {
-  const [name, setName] = useState('');
   const counts = useMemo(() => {
     const m = new Map<TriviaCatId, number>();
     for (const c of cards) m.set(c.cat, (m.get(c.cat) ?? 0) + 1);
     return m;
   }, [cards]);
   const total = cats === 'all' ? cards.length : cats.reduce((n, c) => n + (counts.get(c) ?? 0), 0);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onAddPlayer(name);
-    setName('');
-  };
   const toggle = (id: TriviaCatId) => {
     const cur = cats === 'all' ? [] : cats;
     const next = cur.includes(id) ? cur.filter((c) => c !== id) : [...cur, id];
@@ -83,34 +78,12 @@ export function TriviaHome({
         <span className="eyebrow">Players</span>
         <span className="eyebrow">{players.length ? `${players.length} of ${MAX_PLAYERS}` : 'optional'}</span>
       </div>
-      <div className="players">
-        {players.map((p) => (
-          <span key={p.id} className="player-chip">
-            {p.name}
-            {session && <b className="player-score">{s[p.id] ?? 0}</b>}
-            <button className="player-x press" onClick={() => onRemovePlayer(p.id)} aria-label={`Remove ${p.name}`}>
-              <Close width={14} height={14} />
-            </button>
-          </span>
-        ))}
-        {players.length < MAX_PLAYERS && (
-          <form className="add-player" onSubmit={submit}>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={players.length ? 'Add another' : 'Add a name'}
-              aria-label="Player name"
-              maxLength={16}
-              enterKeyHint="done"
-              autoCapitalize="words"
-              autoComplete="off"
-            />
-            <button className="btn btn-ghost press" type="submit" disabled={!name.trim()}>
-              Add
-            </button>
-          </form>
-        )}
-      </div>
+      <PlayerList
+        players={players}
+        onAdd={onAddPlayer}
+        onRemove={onRemovePlayer}
+        badge={session ? (p) => <b className="player-score">{s[p.id] ?? 0}</b> : undefined}
+      />
 
       <div className="section-head">
         <span className="eyebrow">Topics</span>

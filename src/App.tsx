@@ -3,8 +3,17 @@ import { Sheet } from './components/Controls';
 import { CATEGORY_BY_ID } from './data/categories';
 import { ALL_CARDS } from './data/cards';
 import { CATEGORY_IDS, type CategoryId } from './data/schema';
+import { HOT_SEAT_BY_ID, HOT_SEAT_CARDS } from './data/hotseat/cards';
 import { ALL_TRIVIA } from './data/trivia/cards';
 import type { TriviaCatId } from './data/trivia/schema';
+import {
+  DEFAULT_HOT_SEAT_SETTINGS,
+  type HotSeatGame,
+  type HotSeatSettings,
+  cleanHotSeat,
+  cleanHotSeatSettings,
+  startHotSeat,
+} from './lib/hotseat';
 import { newSeed } from './lib/random';
 import { type Session, isDone, startSession } from './lib/session';
 import {
@@ -19,6 +28,7 @@ import {
 } from './lib/store';
 import { type Player, type TriviaSession, addPlayer, buildTriviaDeck, removePlayer } from './lib/trivia';
 import { Home, type Mode } from './screens/Home';
+import { HotSeatHome, HotSeatPlay } from './screens/HotSeat';
 import { Play } from './screens/Play';
 import { Tonight } from './screens/Tonight';
 import { TriviaHome, TriviaPlay } from './screens/Trivia';
@@ -64,6 +74,13 @@ export function App() {
   const [trivia, setTrivia] = usePersistent<TriviaSession | null>('trivia', null, cleanTrivia);
   const [triviaCats, setTriviaCats] = usePersistent<TriviaCatId[] | 'all'>('trivia-cats', 'all');
   const triviaSeen = useSeen('trivia-seen');
+  const [hotSeat, setHotSeat] = usePersistent<HotSeatGame | null>('hotseat', null, (r) => cleanHotSeat(r, HOT_SEAT_BY_ID));
+  const [hotSettings, setHotSettings] = usePersistent<HotSeatSettings>(
+    'hotseat-settings',
+    DEFAULT_HOT_SEAT_SETTINGS,
+    cleanHotSeatSettings,
+  );
+  const hotSeen = useSeen('hotseat-seen');
   const [help, setHelp] = useState(false);
 
   // warm up the 3D deck while people are still picking, so the first deal is instant
@@ -111,6 +128,12 @@ export function App() {
     go('/trivia/play');
   }, [triviaCats, triviaSeen.seen, setTrivia, go]);
 
+  const startHot = useCallback(() => {
+    if (players.length < 2) return;
+    setHotSeat(startHotSeat(HOT_SEAT_CARDS, players, { ...hotSettings, seed: newSeed(), seen: hotSeen.seen }));
+    go('/hotseat/play');
+  }, [players, hotSettings, hotSeen.seen, setHotSeat, go]);
+
   // deep links: #/deck/friends starts that deck
   useEffect(() => {
     const m = route.match(/^\/deck\/([a-z]+)$/);
@@ -125,7 +148,8 @@ export function App() {
   useEffect(() => {
     if (route === '/play' && !current) go('/', { replace: true });
     if (route === '/trivia/play' && !trivia) go('/trivia', { replace: true });
-  }, [route, current, trivia, go]);
+    if (route === '/hotseat/play' && !hotSeat) go('/hotseat', { replace: true });
+  }, [route, current, trivia, hotSeat, go]);
 
   const tonightSession = sessions.tonight;
   const tonightSummary = useMemo(() => {
@@ -138,7 +162,7 @@ export function App() {
     };
   }, [tonightSession, tonight]);
 
-  const onMode = (m: Mode) => go(m === 'trivia' ? '/trivia' : '/');
+  const onMode = (m: Mode) => go(m === 'trivia' ? '/trivia' : m === 'hotseat' ? '/hotseat' : '/');
 
   let screen: React.ReactNode = null;
   if (route === '/play' && current) {
@@ -174,6 +198,34 @@ export function App() {
           setTonight(cfg);
           start('tonight', cfg.cats, { limit: cfg.length, depth: 'ramp' });
         }}
+      />
+    );
+  } else if (route === '/hotseat/play' && hotSeat) {
+    screen = (
+      <HotSeatPlay
+        key={hotSeat.seed}
+        game={hotSeat}
+        setGame={setHotSeat}
+        byId={HOT_SEAT_BY_ID}
+        players={players}
+        prefer3d={prefs.three}
+        markSeen={hotSeen.mark}
+        onExit={() => go('/hotseat')}
+      />
+    );
+  } else if (route === '/hotseat') {
+    screen = (
+      <HotSeatHome
+        players={players}
+        onAddPlayer={(name) => setPlayers((ps) => addPlayer(ps, name, newSeed()))}
+        onRemovePlayer={(id) => setPlayers((ps) => removePlayer(ps, id))}
+        settings={hotSettings}
+        setSettings={setHotSettings}
+        game={hotSeat}
+        onStart={startHot}
+        onContinue={() => go('/hotseat/play')}
+        onMode={onMode}
+        onHelp={() => setHelp(true)}
       />
     );
   } else if (route === '/trivia/play' && trivia) {
@@ -239,6 +291,12 @@ export function App() {
             <li>Tap the card for a follow-up. Swipe for the next one.</li>
             <li>Pass if you must — you owe one, and it comes back.</li>
             <li>Turn the depth dial as the night goes on.</li>
+          </ol>
+          <h3>Hot Seat</h3>
+          <ol>
+            <li>One person sits in the hot seat. Someone reads each card to them.</li>
+            <li>One pass per turn. You get a different question instead.</li>
+            <li>The room asks the last question. Then the seat moves on.</li>
           </ol>
           <h3>Trivia</h3>
           <ol>

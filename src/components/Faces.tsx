@@ -1,11 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CATEGORY_BY_ID } from '../data/categories';
+import { HOT_INK, type HotSeatCard, ROOM_INK, SEAT_INK } from '../data/hotseat/schema';
 import type { Card, Depth, PredictCard } from '../data/schema';
 import type { TriviaCard } from '../data/trivia/schema';
 import { followUpFor } from '../lib/followups';
+import { QUICK_BACK, followUpFor as hotFollowUp, roomNudge } from '../lib/hotseat';
 import { phrasePrediction } from '../lib/phrasing';
 import { formatAnswer } from '../lib/trivia';
-import { INTRO_INK } from '../lib/visual';
+import { INTRO_INK, artSvg } from '../lib/visual';
 import { Flip } from './Icons';
 
 /*
@@ -265,6 +267,153 @@ export function TriviaBack({ card, ink, catName }: { card: TriviaCard; ink: stri
           {unit && <span className="answer-unit"> {unit}</span>}
         </p>
         {card.note && <p className="answer-note">{card.note}</p>}
+      </div>
+    </Shell>
+  );
+}
+
+/* ── Hot Seat ────────────────────────────────────────────── */
+
+export function SeatFront({ name, length, round }: { name: string; length: number; round: number }) {
+  return (
+    <Shell
+      ink={SEAT_INK}
+      className="front is-wild seat"
+      top={
+        <>
+          <span>Hot seat</span>
+          <span>Round {round}</span>
+        </>
+      }
+      bottom={
+        <>
+          <span>
+            {length} questions · 1 pass
+          </span>
+          <span className="flip-cue" aria-hidden="true">
+            <Flip width={15} height={15} />
+          </span>
+        </>
+      }
+    >
+      <span className="seat-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artSvg('hotseat', SEAT_INK) }} />
+      <p className="seat-eyebrow">In the seat</p>
+      <p className="seat-name" data-len={name.length > 9 ? 'l' : 's'}>
+        {name}
+      </p>
+    </Shell>
+  );
+}
+
+export function SeatBack({ name }: { name: string }) {
+  return (
+    <Shell ink={SEAT_INK} className="back" top={<span>Hot seat</span>} bottom={<span>Tap to turn back</span>}>
+      <div className="back-text">
+        <p className="eyebrow-ink">How it goes</p>
+        <ol className="seat-rules">
+          <li>Someone reads each card to {name}.</li>
+          <li>One pass per turn.</li>
+          <li>The room asks the last one.</li>
+        </ol>
+      </div>
+    </Shell>
+  );
+}
+
+export function HotFront({
+  card,
+  name,
+  step,
+  of,
+}: {
+  card: HotSeatCard;
+  name: string;
+  step: number;
+  of: number;
+}) {
+  return (
+    <Shell
+      ink={HOT_INK[card.depth]}
+      className="front hot"
+      top={
+        <>
+          <span className="for">For {name}</span>
+          <Pips depth={card.depth} />
+        </>
+      }
+      bottom={
+        <>
+          <span>
+            Hot seat · {step} of {of}
+          </span>
+          <span className="flip-cue" aria-hidden="true">
+            <Flip width={15} height={15} />
+          </span>
+        </>
+      }
+    >
+      {card.kind === 'ask' ? (
+        <p className="q" data-len={lenClass(card.text)}>
+          {card.text}
+        </p>
+      ) : (
+        <>
+          <p className="kicker">Lightning round</p>
+          <ul className="rank-list quick-list">
+            {card.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="hint">Fast. No explaining.</p>
+        </>
+      )}
+    </Shell>
+  );
+}
+
+export function HotBack({ card }: { card: HotSeatCard }) {
+  const ink = HOT_INK[card.depth];
+  return (
+    <Shell ink={ink} className="back" top={<span>Hot seat</span>} bottom={<span>Tap to turn back</span>}>
+      <div className="back-text">
+        <p className="eyebrow-ink">{card.kind === 'quick' ? 'Then' : 'Follow up'}</p>
+        <p className="back-q">{card.kind === 'quick' ? QUICK_BACK : hotFollowUp(card.id)}</p>
+      </div>
+    </Shell>
+  );
+}
+
+export function RoomFront({ name, step, of }: { name: string; step: number; of: number }) {
+  return (
+    <Shell
+      ink={ROOM_INK}
+      className="front is-wild room"
+      top={<span className="for">For {name}</span>}
+      bottom={
+        <>
+          <span>
+            Last one · {step} of {of}
+          </span>
+          <span className="flip-cue" aria-hidden="true">
+            <Flip width={15} height={15} />
+          </span>
+        </>
+      }
+    >
+      <p className="wild-mark">From the room</p>
+      <p className="q" data-len="m">
+        Anyone asks {name} one question. Anything.
+      </p>
+    </Shell>
+  );
+}
+
+export function RoomBack({ n }: { n: number }) {
+  return (
+    <Shell ink={ROOM_INK} className="back" top={<span>Hot seat</span>} bottom={<span>Tap to turn back</span>}>
+      <div className="back-text">
+        <p className="eyebrow-ink">Stuck?</p>
+        <p className="back-q">{roomNudge(n)}</p>
       </div>
     </Shell>
   );

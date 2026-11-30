@@ -8,7 +8,7 @@ import { countByCategory } from '../lib/deck';
 import type { Prefs } from '../lib/store';
 import { artSvg } from '../lib/visual';
 
-export type Mode = 'talk' | 'trivia';
+export type Mode = 'talk' | 'hotseat' | 'trivia';
 
 export function HomeHeader({ mode, onMode, onHelp }: { mode: Mode; onMode: (m: Mode) => void; onHelp: () => void }) {
   return (
@@ -28,6 +28,7 @@ export function HomeHeader({ mode, onMode, onHelp }: { mode: Mode; onMode: (m: M
         onChange={onMode}
         options={[
           { value: 'talk', label: 'Conversation' },
+          { value: 'hotseat', label: 'Hot Seat' },
           { value: 'trivia', label: 'Trivia' },
         ]}
       />
