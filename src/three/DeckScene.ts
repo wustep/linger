@@ -120,6 +120,10 @@ interface CardObj {
   removeAt: number;
   jitter: { x: number; y: number; rz: number };
   exitDir: -1 | 1;
+  /** Which side was up when it was thrown (its words ride along). */
+  leftFlipped: boolean;
+  /** Turning back face-up after a follow-up: keep the back's words until it's round. */
+  unflipping: boolean;
 }
 
 function hash01(id: string, salt: number) {
@@ -400,6 +404,8 @@ export class DeckScene {
         rz: (hash01(d.id, 3) - 0.5) * 0.07,
       },
       exitDir: -1,
+      leftFlipped: false,
+      unflipping: false,
     };
     this.applyScale(c);
     this.cards.set(d.id, c);
@@ -444,7 +450,9 @@ export class DeckScene {
 
   sync(state: DeckState) {
     const now = performance.now();
+    const wasFlipped = this.flipped;
     this.flipped = state.flipped;
+    if (this.top && wasFlipped && !state.flipped && state.top?.id === this.top.data.id) this.top.unflipping = true;
     const wanted = new Map<string, { d: DeckCard; role: Role; i: number }>();
     if (state.top) wanted.set(state.top.id, { d: state.top, role: 'top', i: 0 });
     state.pile.forEach((d, i) => {
@@ -472,7 +480,7 @@ export class DeckScene {
       } else if (state.transition === 'pass' && wasTop) {
         this.tuck(c);
       } else if (wasTop && c.mode !== 'fly') {
-        this.toss(c, state.dir, 0, 0);
+        this.toss(c, state.dir, 0, 0, wasFlipped);
       } else if (c.mode !== 'fly') {
         c.removeAt = now; // bottom of the pile, out of sight
       }
@@ -564,10 +572,12 @@ export class DeckScene {
   }
 
   /** Throw a card off the table. Velocity in px/ms (screen), optional. */
-  private toss(c: CardObj, dir: -1 | 1, vx: number, vy: number) {
+  private toss(c: CardObj, dir: -1 | 1, vx: number, vy: number, flipped = this.flipped) {
     const speed = Math.max(Math.abs(vx), TUNE.toss.minSpeed) * 1000;
     c.mode = 'fly';
     c.exitDir = dir;
+    c.leftFlipped = flipped;
+    c.faceUntil = performance.now() + TIMING.faceLinger;
     c.fly = {
       vx: dir * speed,
       vy: -vy * 1000 * 0.6 + 120,
@@ -717,9 +727,14 @@ export class DeckScene {
     const lift = c.mode === 'fly' ? 0 : turning * TUNE.lift * this.W;
     c.group.position.set(c.s.x.value, c.s.y.value, c.s.z.value + lift);
     c.group.rotation.set(c.s.rx.value, ry, c.s.rz.value, 'YXZ');
-    const showText = c.role === 'top' || c.faceUntil > now;
-    c.cssFront.visible = showText;
-    c.cssBack.visible = showText;
+    // The HTML layer always draws above the WebGL canvas, so words may only
+    // show on the card that is actually in front: the top card, or one in
+    // the air. Backs carry words only once someone turned the card over.
+    if (c.unflipping && Math.cos(ry) > 0.9) c.unflipping = false;
+    const isTop = c.role === 'top';
+    const flying = c.mode === 'fly' && c.faceUntil > now;
+    c.cssFront.visible = (isTop && c.s.z.value > this.pileZ(0) / 2) || (flying && !c.leftFlipped);
+    c.cssBack.visible = (isTop && (this.flipped || c.unflipping)) || (flying && c.leftFlipped);
     // stack order: the top card and anything in the air draw last
     c.group.renderOrder = c.role === 'pile' ? -c.pileIndex : 10;
   }

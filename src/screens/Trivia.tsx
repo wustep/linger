@@ -58,7 +58,7 @@ export function TriviaHome({
   const lead = session ? leaders(players, session.wins) : [];
 
   return (
-    <div className="home">
+    <div className="home home-trivia">
       <HomeHeader mode="trivia" onMode={onMode} onHelp={onHelp} />
       <p className="tagline">Numbers you think you know. Guess out loud — closest wins.</p>
 

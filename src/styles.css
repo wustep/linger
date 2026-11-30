@@ -1453,12 +1453,12 @@ a:focus-visible,
     padding: 22px 24px;
   }
   /* on wide screens the dials sit inline above the decks instead of floating */
-  .home {
+  .home-talk {
     display: flex;
     flex-direction: column;
     padding-bottom: 48px;
   }
-  .home > .tray {
+  .home-talk > .tray {
     position: static;
     order: 1;
     margin-top: 18px;
@@ -1467,28 +1467,29 @@ a:focus-visible,
     padding: 16px 18px;
     background: rgb(34 26 20 / 0.7);
   }
-  .home > .tray .tray-inner {
+  .home-talk > .tray .tray-inner {
     max-width: none;
     grid-template-columns: minmax(380px, 1fr) 1.4fr;
     align-items: end;
     column-gap: 24px;
   }
-  .home > .tray .scope-row {
+  .home-talk > .tray .scope-row {
     grid-column: 2;
   }
-  .home > .tray .chips {
+  .home-talk > .tray .chips {
     flex-wrap: wrap;
     overflow: visible;
   }
-  .home > .section-head,
-  .home > .decks,
-  .home > .install-hint {
+  .home-talk > .section-head,
+  .home-talk > .decks,
+  .home-talk > .install-hint {
     order: 2;
   }
-  .home > .tray-spacer {
+  .home-talk > .tray-spacer {
     display: none;
   }
-  .builder > .tray {
+  .builder > .tray,
+  .home-trivia > .tray {
     left: 50%;
     right: auto;
     bottom: 18px;

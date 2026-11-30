@@ -61,7 +61,7 @@ export function Home(p: Props) {
   );
 
   return (
-    <div className="home">
+    <div className="home home-talk">
       <HomeHeader mode="talk" onMode={p.onMode} onHelp={p.onHelp} />
       <p className="tagline">Questions for staying up late with friends.</p>
 
