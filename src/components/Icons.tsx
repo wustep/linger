@@ -21,6 +21,18 @@ export const ChevronLeft = (p: P) => (
   </svg>
 );
 
+export const ChevronRight = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+export const Plus = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
 export const ArrowRight = (p: P) => (
   <svg {...base(p)}>
     <path d="M5 12h14M13 6l6 6-6 6" />
@@ -75,13 +87,5 @@ export const ShareIOS = (p: P) => (
   <svg {...base({ width: 16, height: 16, ...p })}>
     <path d="M12 3v12M8 7l4-4 4 4" />
     <path d="M7 11H5v9h14v-9h-2" />
-  </svg>
-);
-
-export const Question = (p: P) => (
-  <svg {...base(p)}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M9.6 9.3a2.5 2.5 0 014.8.9c0 1.7-2.4 2.2-2.4 3.8" />
-    <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
   </svg>
 );

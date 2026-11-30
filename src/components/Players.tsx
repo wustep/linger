@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { MAX_PLAYERS, type Player } from '../lib/trivia';
-import { Close } from './Icons';
+import { Close, Plus } from './Icons';
 
 /** Tap-to-add names. Shared by Trivia and Hot Seat: same people, same table. */
 export function PlayerList({
@@ -24,10 +24,10 @@ export function PlayerList({
   return (
     <div className="players">
       {players.map((p) => (
-        <span key={p.id} className="player-chip">
+        <span key={p.id} className="player">
           {p.name}
           {badge?.(p)}
-          <button className="player-x press" onClick={() => onRemove(p.id)} aria-label={`Remove ${p.name}`}>
+          <button className="player-x" onClick={() => onRemove(p.id)} aria-label={`Remove ${p.name}`}>
             <Close width={14} height={14} />
           </button>
         </span>
@@ -44,8 +44,8 @@ export function PlayerList({
             autoCapitalize="words"
             autoComplete="off"
           />
-          <button className="btn btn-ghost press" type="submit" disabled={!name.trim()}>
-            Add
+          <button className="add-btn press" type="submit" disabled={!name.trim()} aria-label="Add player">
+            <Plus width={20} height={20} />
           </button>
         </form>
       )}

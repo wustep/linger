@@ -2,11 +2,13 @@
 
 Question cards for staying up late with friends. One phone on the table, three games in the box:
 
-- **Conversation** — 844 original cards across 12 decks, from easy laughs to the stuff you only say at 1am. Turn the depth dial as the night goes on, or build a ramped deck for tonight.
+- **Conversation** — 844 original cards across 12 decks, from easy laughs to the stuff you only say at 1am. Tap a deck, shuffle all of them, or pick a few for tonight. Decks start light and get deeper on their own.
 - **Hot Seat** — one person in the seat answers a short run of questions, light to deep, then the room asks one of its own and the seat moves on. One pass per turn. 152 questions plus 14 lightning rounds.
 - **Trivia** — 155 numeric questions with sourced answers. Everyone guesses out loud, the host taps Reveal, then taps whoever was closest.
 
 The cards are 3D (three.js) with crisp HTML type on top. If WebGL is missing, or you've asked your device for reduced motion, it falls back to flat cards.
+
+Each screen has one main action under your thumb. Everything you rarely touch (depth, card types, P(x) phrasing, 3D, how to play) is behind the one button in the top right.
 
 ## Run it
 

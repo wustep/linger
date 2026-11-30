@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DepthDial, Segmented } from '../components/Controls';
+import { DepthDial, Field, Segmented } from '../components/Controls';
 import { Deck, type DeckItem } from '../components/Deck';
 import { HotBack, HotFront, RoomBack, RoomFront, SeatBack, SeatFront } from '../components/Faces';
 import { ArrowRight, ChevronLeft, Undo } from '../components/Icons';
 import { PlayerList } from '../components/Players';
-import type { HotSeatCard } from '../data/hotseat/schema';
+import { type HotSeatCard, SEAT_INK } from '../data/hotseat/schema';
 import {
+  DEFAULT_HOT_SEAT_SETTINGS,
   type HotSeatGame,
   type HotSeatSettings,
   ROOM,
@@ -23,7 +24,7 @@ import {
 import type { Player } from '../lib/trivia';
 import { hotDeckCard, roomDeckCard, seatDeckCard } from '../lib/visual';
 import type { DeckCard, Transition } from '../three/DeckScene';
-import { HomeHeader, type Mode } from './Home';
+import { HomeFrame, type Mode, Resume } from './Home';
 
 const nameIn = (players: readonly Player[], id: string) => players.find((p) => p.id === id)?.name ?? 'You';
 
@@ -39,7 +40,6 @@ export function HotSeatHome({
   onStart,
   onContinue,
   onMode,
-  onHelp,
 }: {
   players: Player[];
   onAddPlayer: (name: string) => void;
@@ -50,76 +50,49 @@ export function HotSeatHome({
   onStart: () => void;
   onContinue: () => void;
   onMode: (m: Mode) => void;
-  onHelp: () => void;
 }) {
   const ready = players.length >= 2;
   const inProgress = !!game && (game.n > 1 || game.turn.pos >= 0);
 
   return (
-    <div className="home home-hotseat">
-      <HomeHeader mode="hotseat" onMode={onMode} onHelp={onHelp} />
-      <p className="tagline">One person in the seat. Everyone else asks.</p>
-
-      {inProgress && game && (
-        <button className="tonight press" onClick={onContinue}>
-          <div>
-            <span className="eyebrow">Game in progress</span>
-            <h2>
-              Round {roundOf(players, game.sat)} · {nameIn(players, game.turn.player)}
-            </h2>
-            <p>Pick up where you left off.</p>
-          </div>
-          <span className="go" aria-hidden="true">
-            <ArrowRight />
-          </span>
+    <HomeFrame
+      mode="hotseat"
+      onMode={onMode}
+      tagline="One person in the seat. Everyone else asks."
+      mascot={{ id: 'hotseat', ink: SEAT_INK }}
+      tuned={settings.length !== DEFAULT_HOT_SEAT_SETTINGS.length || settings.depth !== DEFAULT_HOT_SEAT_SETTINGS.depth}
+      options={
+        <>
+          <Field label="Questions each turn">
+            <Segmented
+              label="Questions each turn"
+              value={settings.length}
+              onChange={(length) => setSettings({ ...settings, length })}
+              options={TURN_LENGTHS.map((n) => ({ value: n, label: String(n) }))}
+            />
+          </Field>
+          <Field label="Depth" hint={settings.depth === 'ramp' ? 'Each turn ends deep' : undefined}>
+            <DepthDial value={settings.depth} onChange={(depth) => setSettings({ ...settings, depth })} />
+          </Field>
+        </>
+      }
+      bar={
+        <button className="btn btn-primary press" onClick={onStart} disabled={!ready}>
+          {!ready ? 'Add two names' : inProgress ? 'New game' : 'Start'}
         </button>
+      }
+    >
+      {inProgress && game && (
+        <Resume
+          title={`${nameIn(players, game.turn.player)} is in the seat`}
+          sub={`Round ${roundOf(players, game.sat)}`}
+          onClick={onContinue}
+        />
       )}
 
-      <div className="section-head">
-        <span className="eyebrow">Who’s playing</span>
-        <span className="eyebrow">{ready ? `${players.length} players` : 'two or more'}</span>
-      </div>
+      <h2 className="label">Who’s playing</h2>
       <PlayerList players={players} onAdd={onAddPlayer} onRemove={onRemovePlayer} />
-
-      <div className="section-head">
-        <span className="eyebrow">How it works</span>
-      </div>
-      <ol className="how">
-        <li>Someone reads each card to the person in the seat.</li>
-        <li>One pass per turn. You get a new question instead.</li>
-        <li>The room asks the last one. Then the seat moves on.</li>
-      </ol>
-
-      <div className="hs-settings">
-        <div className="tray-row">
-          <div className="tray-label">
-            <span className="eyebrow">Questions each turn</span>
-          </div>
-          <Segmented
-            label="Questions each turn"
-            value={settings.length}
-            onChange={(length) => setSettings({ ...settings, length })}
-            options={TURN_LENGTHS.map((n) => ({ value: n, label: String(n) }))}
-          />
-        </div>
-        <div className="tray-row">
-          <div className="tray-label">
-            <span className="eyebrow">Depth</span>
-            <span className="eyebrow tray-note">{settings.depth === 'ramp' ? 'each turn ends deep' : ''}</span>
-          </div>
-          <DepthDial value={settings.depth} onChange={(depth) => setSettings({ ...settings, depth })} />
-        </div>
-      </div>
-
-      <div className="tray-spacer short" />
-      <div className="tray">
-        <div className="tray-inner">
-          <button className="btn btn-ember press" onClick={onStart} disabled={!ready}>
-            {!ready ? 'Add two names to start' : inProgress ? 'New game' : 'Start hot seat'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </HomeFrame>
   );
 }
 
@@ -185,7 +158,7 @@ export function HotSeatPlay({
     const g = gameRef.current;
     if (!canPass(g)) return;
     if (currentCard(g) === ROOM) {
-      say('Pass used. Room, ask something else.');
+      say('Pass used. Room, ask another.');
     } else {
       act('pass');
       setFlipped(false);
@@ -233,18 +206,18 @@ export function HotSeatPlay({
     if (onSeat) {
       return {
         ...seatDeckCard(n),
-        front: <SeatFront name={name} length={of} round={round} />,
+        front: <SeatFront name={name} length={of} />,
         back: <SeatBack name={name} />,
       };
     }
-    if (isRoom) return { ...roomDeckCard(n), front: <RoomFront name={name} step={step} of={of} />, back: <RoomBack n={n} /> };
+    if (isRoom) return { ...roomDeckCard(n), front: <RoomFront name={name} />, back: <RoomBack n={n} /> };
     if (!card) return null;
     return {
       ...hotDeckCard(card),
-      front: <HotFront card={card} name={name} step={step} of={of} />,
+      front: <HotFront card={card} name={name} />,
       back: <HotBack card={card} />,
     };
-  }, [onSeat, isRoom, card, n, name, of, round, step]);
+  }, [onSeat, isRoom, card, n, name, of]);
 
   const pile = useMemo(() => {
     const upcoming: DeckCard[] = turn.cards
@@ -266,15 +239,15 @@ export function HotSeatPlay({
           : '';
 
   return (
-    <div className="play hotseat-play">
+    <div className="play">
       <header className="play-head">
-        <button className="icon-btn press" onClick={onExit} aria-label="Back to hot seat setup">
+        <button className="icon-btn" onClick={onExit} aria-label="Back to hot seat setup">
           <ChevronLeft />
         </button>
-        <div className="play-title">
-          <strong>Hot Seat</strong>
-          <span>{onSeat ? `Round ${round}` : `${name} · ${step} of ${of}`}</span>
-        </div>
+        <p className="where">
+          {onSeat ? 'Hot Seat' : name}
+          <span>{onSeat ? `Round ${round}` : `${step} of ${of}`}</span>
+        </p>
         <span />
       </header>
 
@@ -301,12 +274,8 @@ export function HotSeatPlay({
 
       <footer className="play-foot">
         {onSeat ? (
-          <div className="who">
-            <div className="who-head">
-              <span className="eyebrow">Who’s in the seat?</span>
-              {players.length > 2 && <span className="eyebrow">tap to change</span>}
-            </div>
-            <div className="seat-names">
+          <>
+            <div className="seat-names" role="group" aria-label="Who’s in the seat?">
               {players.map((p) => (
                 <button
                   key={p.id}
@@ -319,42 +288,23 @@ export function HotSeatPlay({
                 </button>
               ))}
             </div>
-            <button className="btn btn-ember press" onClick={() => next(-1)}>
+            <button className="btn btn-primary press" onClick={() => next(-1)}>
               <span className="btn-label">{name}, take the seat</span> <ArrowRight />
             </button>
-          </div>
+          </>
         ) : (
           <div className="actions">
-            <button className="btn btn-ghost round press" onClick={back} aria-label="Previous card">
+            <button className="icon-btn" onClick={back} aria-label="Previous card">
               <Undo />
             </button>
-            <button className="btn btn-ghost press" onClick={pass} disabled={!canPass(game)}>
+            <button className="btn btn-quiet press" onClick={pass} disabled={!canPass(game)}>
               {turn.passed ? 'Passed' : 'Pass'}
-              {!turn.passed && (
-                <span className="owed-count" aria-label="1 pass left">
-                  1
-                </span>
-              )}
             </button>
             <button className="btn btn-primary press" onClick={() => next(-1)}>
               {isLastCard(game) ? 'Next person' : 'Next'} <ArrowRight />
             </button>
           </div>
         )}
-        <div className="keys" aria-hidden="true">
-          <span>
-            <kbd>→</kbd>next
-          </span>
-          <span>
-            <kbd>←</kbd>back
-          </span>
-          <span>
-            <kbd>F</kbd>flip
-          </span>
-          <span>
-            <kbd>P</kbd>pass
-          </span>
-        </div>
       </footer>
     </div>
   );
