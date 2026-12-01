@@ -18,6 +18,7 @@ import {
   ShapeGeometry,
   type BufferGeometry,
   type Texture,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
@@ -86,7 +87,7 @@ const TIMING = {
   passRise: 560, // rises behind the pile, out of sight
   passGone: 1100,
   faceLinger: 700, // how long a card's text layer outlives its turn on top
-  flyMax: 1400,
+  flyMax: 1400, // a thrown card keeps its words this long at most (Deck.tsx keeps them mounted longer)
 };
 
 const TUNE = {
@@ -120,11 +121,14 @@ interface CardObj {
   removeAt: number;
   jitter: { x: number; y: number; rz: number };
   exitDir: -1 | 1;
-  /** Which side was up when it was thrown (its words ride along). */
+  /** Its back was up when it left the top, so the back's words ride along too. */
   leftFlipped: boolean;
   /** Turning back face-up after a follow-up: keep the back's words until it's round. */
   unflipping: boolean;
 }
+
+/** Close enough to rest: radians for turns, px for moves. */
+const settleEps = (k: string) => (k.startsWith('r') ? 0.0005 : 0.05);
 
 function hash01(id: string, salt: number) {
   let h = 2166136261 ^ salt;
@@ -178,6 +182,8 @@ export class DeckScene {
   private dragging: CardObj | null = null;
   private top: CardObj | null = null;
   private disposed = false;
+  private normal = new Vector3();
+  private toEye = new Vector3();
 
   private geo = {
     face: faceGeometry(),
@@ -268,8 +274,16 @@ export class DeckScene {
     this.backdrop.scale.set(l.vw * 4, l.vh * 4, 1);
 
     for (const c of this.cards.values()) this.applyScale(c);
-    for (const c of this.cards.values()) if (c.mode === 'spring') this.target(c, true);
+    // Cards at rest jump to their new spots; a card mid-move keeps animating
+    // there. (Trivia's footer changes height on Reveal and Next, resizing
+    // the card in the same frame: snapping would skip the flip and pop the
+    // next card face-up under the one being thrown.)
+    for (const c of this.cards.values()) if (c.mode === 'spring') this.target(c, this.settled(c));
     this.kick();
+  }
+
+  private settled(c: CardObj) {
+    return (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).every((k) => c.s[k].settled(settleEps(k)));
   }
 
   private rest() {
@@ -468,7 +482,11 @@ export class DeckScene {
       if (wanted.has(c.data.id) || c.role === 'leaving') continue;
       const wasTop = c.role === 'top';
       c.role = 'leaving';
-      if (wasTop) c.faceUntil = now + TIMING.faceLinger;
+      if (wasTop && c.mode !== 'fly') {
+        // its words go with it (a swiped card already set this when thrown)
+        c.leftFlipped = wasFlipped;
+        c.faceUntil = now + TIMING.faceLinger;
+      }
       if (dealing) {
         // the old deck drops away
         const delay = sweep++ * 40;
@@ -540,6 +558,13 @@ export class DeckScene {
           c.s.ry.set(-from * 0.6);
           c.s.rz.set(-from * 0.35);
           c.s.rx.set(0);
+        } else if (w.role === 'top') {
+          // a card that wasn't in the pile (Hot Seat's pass swaps one in):
+          // drawn face-down off the pile, then turned up like any other
+          c.role = 'pile';
+          c.pileIndex = 0;
+          this.target(c, true);
+          c.role = 'top';
         } else {
           // appears at the bottom of the pile
           this.target(c, true);
@@ -568,6 +593,8 @@ export class DeckScene {
       c.s.y.target = r.y + this.H * TUNE.pileRise;
       c.s.rz.target = c.jitter.rz;
     });
+    // words stay on while it drops in front, until it slides under the deck
+    c.faceUntil = performance.now() + TIMING.passUnder;
     c.removeAt = performance.now() + TIMING.passGone;
   }
 
@@ -577,7 +604,6 @@ export class DeckScene {
     c.mode = 'fly';
     c.exitDir = dir;
     c.leftFlipped = flipped;
-    c.faceUntil = performance.now() + TIMING.faceLinger;
     c.fly = {
       vx: dir * speed,
       vy: -vy * 1000 * 0.6 + 120,
@@ -588,6 +614,8 @@ export class DeckScene {
       t: 0,
     };
     c.removeAt = performance.now() + TIMING.flyMax;
+    // its words fly with it until it's off the table (removed sooner once off-screen)
+    c.faceUntil = c.removeAt;
   }
 
   /* ── Gestures ─────────────────────────────────────────── */
@@ -707,7 +735,7 @@ export class DeckScene {
           const sp = c.s[k];
           if (c.mode === 'drag' && k !== 'z' && k !== 'rx') continue;
           for (let i = 0; i < steps; i++) sp.step(h);
-          if (!sp.settled(k.startsWith('r') ? 0.0005 : 0.05)) busy = true;
+          if (!sp.settled(settleEps(k))) busy = true;
         }
       }
       if (c.removeAt) busy = true;
@@ -720,6 +748,12 @@ export class DeckScene {
     if (busy) this.raf = requestAnimationFrame(this.frame);
   };
 
+  /** Is the card's front toward the camera? (Its group transform is current.) */
+  private frontFacing(c: CardObj) {
+    this.normal.set(0, 0, 1).applyQuaternion(c.group.quaternion);
+    return this.normal.dot(this.toEye.copy(this.camera.position).sub(c.group.position)) > 0;
+  }
+
   private place(c: CardObj, now: number) {
     const ry = c.s.ry.value;
     // lift while turning over, so the card clears the pile behind it
@@ -728,13 +762,17 @@ export class DeckScene {
     c.group.position.set(c.s.x.value, c.s.y.value, c.s.z.value + lift);
     c.group.rotation.set(c.s.rx.value, ry, c.s.rz.value, 'YXZ');
     // The HTML layer always draws above the WebGL canvas, so words may only
-    // show on the card that is actually in front: the top card, or one in
-    // the air. Backs carry words only once someone turned the card over.
+    // show on the card that is actually in front: the top card, or one on its
+    // way out (thrown, or passed until it slides under). A leaving card keeps
+    // both sides' words, each shown only while its side faces the camera (not
+    // left to CSS backface-visibility), so it never tumbles over to a blank
+    // face. Backs carry words only once someone turned the card over.
     if (c.unflipping && Math.cos(ry) > 0.9) c.unflipping = false;
     const isTop = c.role === 'top';
-    const flying = c.mode === 'fly' && c.faceUntil > now;
-    c.cssFront.visible = (isTop && c.s.z.value > this.pileZ(0) / 2) || (flying && !c.leftFlipped);
-    c.cssBack.visible = (isTop && (this.flipped || c.unflipping)) || (flying && c.leftFlipped);
+    const leaving = c.role === 'leaving' && c.faceUntil > now;
+    const front = this.frontFacing(c);
+    c.cssFront.visible = front && ((isTop && c.s.z.value > this.pileZ(0) / 2) || leaving);
+    c.cssBack.visible = !front && ((isTop && (this.flipped || c.unflipping)) || (leaving && c.leftFlipped));
     // stack order: the top card and anything in the air draw last
     c.group.renderOrder = c.role === 'pile' ? -c.pileIndex : 10;
   }
