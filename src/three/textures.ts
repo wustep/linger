@@ -43,8 +43,9 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /**
- * The back of a card: the deck's ink, a dot pattern, a printed frame, one
- * illustration and the wordmark. Drawn once per deck and cached.
+ * The back of a card: the deck's ink, a printed frame, one illustration and
+ * the wordmark. Nothing else, so the follow-up reads cleanly underneath.
+ * Drawn once per deck and cached.
  */
 export function backTexture(ink: string, svg: string | null, label: string): Texture {
   const c = document.createElement('canvas');
@@ -60,24 +61,13 @@ export function backTexture(ink: string, svg: string | null, label: string): Tex
     ctx.fillStyle = ink;
     ctx.fillRect(0, 0, BACK_W, BACK_H);
 
-    // soft light from the top
+    // soft light from the top, a little weight at the bottom where words sit
     const g = ctx.createLinearGradient(0, 0, 0, BACK_H);
     g.addColorStop(0, 'rgba(255,255,255,0.10)');
-    g.addColorStop(0.6, 'rgba(255,255,255,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.10)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.14)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, BACK_W, BACK_H);
-
-    // dot pattern
-    ctx.fillStyle = 'rgba(255,248,238,0.11)';
-    const step = 30;
-    for (let y = step / 2; y < BACK_H; y += step) {
-      for (let x = (y / step) % 2 ? step : step / 2; x < BACK_W; x += step) {
-        ctx.beginPath();
-        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
 
     // printed frame
     const inset = BACK_W * 0.034;
@@ -88,14 +78,14 @@ export function backTexture(ink: string, svg: string | null, label: string): Tex
 
     // illustration, set in a soft halo
     const cx = BACK_W / 2;
-    const cy = BACK_H * 0.36;
-    const halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, BACK_W * 0.42);
-    halo.addColorStop(0, 'rgba(255,248,238,0.16)');
+    const cy = BACK_H * 0.38;
+    const halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, BACK_W * 0.46);
+    halo.addColorStop(0, 'rgba(255,248,238,0.17)');
     halo.addColorStop(1, 'rgba(255,248,238,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, BACK_W, BACK_H);
     if (image) {
-      const s = BACK_W * 0.6;
+      const s = BACK_W * 0.66;
       ctx.drawImage(image, cx - s / 2, cy - s / 2, s, s);
     }
 
@@ -104,7 +94,7 @@ export function backTexture(ink: string, svg: string | null, label: string): Tex
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.font = `italic 560 ${Math.round(BACK_W * 0.056)}px "Newsreader Variable", Georgia, serif`;
-    ctx.fillText(label, cx, BACK_H * 0.088);
+    ctx.fillText(label, cx, BACK_H * 0.092);
     t.needsUpdate = true;
   };
 

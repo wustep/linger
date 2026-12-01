@@ -1,7 +1,7 @@
 {
   "name": "linger",
   "short_name": "linger",
-  "description": "Question cards for staying up late with friends. Conversation and trivia, one phone on the table.",
+  "description": "Question cards for staying up late with friends. Conversation, hot seat and trivia, one phone on the table.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

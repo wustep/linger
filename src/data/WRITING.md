@@ -46,3 +46,15 @@ With probabilistic thinking on, those read as `P(you live in SF in 5 years)` and
 Open the category file in `src/data/cards/`, add a line, run `npm test`. The tests
 catch duplicates, missing fields and over-long text. Add `{ also: ['deep'] }` as
 the last argument to list a card in more than one deck.
+
+## Hot Seat cards
+
+Hot Seat has its own deck in `src/data/hotseat/cards.ts`. Someone reads each card
+to the person in the seat, so "you" is always them. Write questions the room will
+want to follow up on. "Who here…" and "Room, weigh in" are welcome: the seat is
+the center, but everyone's in it.
+
+- `ask(depth, text)`: one question. A turn ramps light to deep, so every depth needs plenty.
+- `quick([five items])`: a lightning round. Five short prompts, answered fast, no explaining.
+
+The last question of every turn comes from the room. The game adds that card.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATEGORIES } from '../categories';
 import { ALL_CARDS } from '../cards';
 import { cardKey } from '../dsl';
+import { HOT_SEAT_CARDS } from '../hotseat/cards';
 import { CARD_TYPES, CATEGORY_IDS } from '../schema';
 import { ALL_TRIVIA } from '../trivia/cards';
 import { TRIVIA_CATEGORIES } from '../trivia/cats';
@@ -84,5 +85,33 @@ describe('trivia cards', () => {
 
   it('numbers too big for exact display carry a display string', () => {
     for (const c of ALL_TRIVIA) if (Math.abs(c.answer) > Number.MAX_SAFE_INTEGER) expect(c.display, c.q).toBeTruthy();
+  });
+});
+
+describe('hot seat cards', () => {
+  const asks = HOT_SEAT_CARDS.filter((c) => c.kind === 'ask');
+
+  it('have unique ids and no duplicate text, here or in the conversation decks', () => {
+    expect(new Set(HOT_SEAT_CARDS.map((c) => c.id)).size).toBe(HOT_SEAT_CARDS.length);
+    const conv = new Set(ALL_CARDS.map((c) => norm(cardKey(c))));
+    const keys = asks.map((c) => norm(c.text));
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+    expect(keys.filter((k) => conv.has(k))).toEqual([]);
+  });
+
+  it('have plenty at every depth', () => {
+    for (const d of [1, 2, 3]) expect(asks.filter((c) => c.depth === d).length, `depth ${d}`).toBeGreaterThanOrEqual(40);
+    expect(HOT_SEAT_CARDS.filter((c) => c.kind === 'quick').length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('read aloud in one breath and fit the card', () => {
+    const bad: string[] = [];
+    for (const c of HOT_SEAT_CARDS) {
+      if (c.kind === 'ask' && (c.text.length > 110 || !/[?.]$/.test(c.text))) bad.push(c.text);
+      if (c.kind === 'quick' && (c.items.length !== 5 || c.items.some((i) => i.length > 30) || new Set(c.items).size !== 5)) {
+        bad.push(c.items.join(' / '));
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

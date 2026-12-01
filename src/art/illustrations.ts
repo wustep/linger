@@ -23,6 +23,7 @@ export type ArtId =
   | 'money'
   | 'futures'
   | 'trivia'
+  | 'hotseat'
   | 'intro';
 
 export interface ArtPalette {
@@ -44,6 +45,7 @@ export const ART_IDS: ArtId[] = [
   'money',
   'futures',
   'trivia',
+  'hotseat',
   'intro',
 ];
 
@@ -340,6 +342,28 @@ const DRAW: Record<ArtId, (c: Ink) => string> = {
     face(100, 90) +
     spark(38, 130, 7) +
     dot(164, 132),
+
+  /** A slightly nervous armchair under a spotlight. Hot Seat. */
+  hotseat: (c) =>
+    `<path d="M82 6H118L176 180H24Z" fill="${CREAM}" opacity=".1"/>` +
+    ground(c, 70, 178) +
+    outline(
+      `<rect x="54" y="150" width="14" height="24" rx="5" fill="${c.shade}"/><rect x="132" y="150" width="14" height="24" rx="5" fill="${c.shade}"/>` +
+        `<rect x="58" y="56" width="84" height="84" rx="26" fill="${c.tint}"/>` +
+        `<rect x="48" y="124" width="104" height="32" rx="12" fill="${c.shade}"/>` +
+        `<rect x="34" y="98" width="30" height="60" rx="15" fill="${c.tint}"/>` +
+        `<rect x="136" y="98" width="30" height="60" rx="15" fill="${c.tint}"/>` +
+        `<path d="M158 50C165 60 168 65 168 70A8 8 0 0 1 152 70C152 65 154 60 158 50Z" fill="${CREAM}" stroke-width="4"/>`,
+    ) +
+    `<path d="M80 74h10M110 74h10" fill="none" stroke="${c.shade}" stroke-width="3.5" stroke-linecap="round"/>` +
+    face(100, 94, { s: 0.95 }) +
+    outline(
+      `<g stroke-width="4"><path d="M18 138C25 148 28 154 28 160A10 10 0 0 1 8 160C8 154 11 148 18 138Z" fill="${ACCENT}"/>` +
+        `<path d="M182 138C189 148 192 154 192 160A10 10 0 0 1 172 160C172 154 175 148 182 138Z" fill="${ACCENT}"/></g>`,
+    ) +
+    spark(30, 50, 8) +
+    dot(40, 92) +
+    spark(184, 108, 5),
 
   /** A candle burning late. The rules card. */
   intro: (c) =>
