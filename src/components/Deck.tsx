@@ -106,7 +106,8 @@ function useCardGesture(h: GestureHandlers) {
 
 /* ── 3D deck ─────────────────────────────────────────────── */
 
-const FACE_LINGER_MS = 800;
+/** Outlives the longest exit in DeckScene (a thrown card, TIMING.flyMax), so words never vanish mid-flight. */
+const FACE_LINGER_MS = 1800;
 
 export function Deck3D(props: DeckProps & { onFail: () => void }) {
   const { top, pile, flipped, transition, dir, tick, onSwipe, onTap, onFail } = props;
@@ -160,20 +161,24 @@ export function Deck3D(props: DeckProps & { onFail: () => void }) {
   if (top) content.current.set(top.id, { front: top.front, back: top.back });
   const [lingering, setLingering] = useState<string[]>([]);
   const prevTop = useRef<string | null>(null);
-  const timers = useRef<number[]>([]);
+  const timers = useRef(new Map<string, number>());
   useEffect(() => {
     const prev = prevTop.current;
     prevTop.current = top?.id ?? null;
     if (!prev || prev === top?.id) return;
     setLingering((l) => [...l.filter((x) => x !== prev), prev]);
-    timers.current.push(
+    // one timer per card: a card that left, came back and left again keeps the later deadline
+    window.clearTimeout(timers.current.get(prev));
+    timers.current.set(
+      prev,
       window.setTimeout(() => {
+        timers.current.delete(prev);
         setLingering((l) => l.filter((x) => x !== prev));
         if (prevTop.current !== prev) content.current.delete(prev);
       }, FACE_LINGER_MS),
     );
   }, [top?.id]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), []);
 
   const pileKey = pile.map((p) => p.id).join(',');
   useLayoutEffect(() => {
@@ -194,7 +199,10 @@ export function Deck3D(props: DeckProps & { onFail: () => void }) {
     hover: (nx, ny) => scene?.hover(nx, ny),
   });
 
-  const faces = [...new Set([top?.id, ...lingering].filter((x): x is string => !!x))];
+  // The card that just stopped being top is still in prevTop until the effect
+  // above moves it to `lingering`; listing it here keeps its words mounted
+  // through that hand-off instead of unmounting and remounting them.
+  const faces = [...new Set([top?.id, prevTop.current, ...lingering].filter((x): x is string => !!x))];
 
   return (
     <>
