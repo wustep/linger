@@ -1,6 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
-import type { CardType, Scope } from '../data/schema';
-import { CARD_TYPES, SCOPES } from '../data/schema';
+import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import type { DepthSetting } from '../lib/deck';
 import { DEPTH_SETTINGS } from '../lib/deck';
 
@@ -10,34 +8,22 @@ export function Segmented<T extends string | number>({
   options,
   onChange,
   label,
-  className = '',
 }: {
   value: T;
-  options: { value: T; label: ReactNode; aria?: string }[];
+  options: { value: T; label: ReactNode }[];
   onChange: (v: T) => void;
   label: string;
-  className?: string;
 }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div className={`seg ${className}`} role="radiogroup" aria-label={label}>
+    <div className="seg" role="radiogroup" aria-label={label}>
       <span
         className="seg-thumb"
         aria-hidden="true"
-        style={{
-          width: `calc((100% - 8px) / ${options.length})`,
-          transform: `translateX(${i * 100}%)`,
-        }}
+        style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${i * 100}%)` }}
       />
       {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          aria-label={o.aria}
-          onClick={() => onChange(o.value)}
-        >
+        <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -52,74 +38,48 @@ export const DEPTH_NAMES: Record<DepthSetting, string> = {
   deep: 'Deep',
 };
 
-function RampGlyph() {
-  return (
-    <span className="ramp-glyph" aria-hidden="true">
-      <i style={{ height: 3 }} />
-      <i style={{ height: 5 }} />
-      <i style={{ height: 7 }} />
-    </span>
-  );
-}
-
-function DepthPips({ n }: { n: number }) {
-  return (
-    <span className="pips" aria-hidden="true">
-      {[1, 2, 3].map((k) => (
-        <i key={k} className={k <= n ? 'on' : ''} />
-      ))}
-    </span>
-  );
-}
-
 /** Light / medium / deep, plus Ramp: start light, end deep. */
 export function DepthDial({ value, onChange }: { value: DepthSetting; onChange: (d: DepthSetting) => void }) {
   return (
     <Segmented
       label="Depth"
-      className="depth-dial"
       value={value}
       onChange={onChange}
-      options={DEPTH_SETTINGS.map((d, i) => ({
-        value: d,
-        aria: d === 'ramp' ? 'Ramp: starts light, gets deeper' : DEPTH_NAMES[d],
-        label: (
-          <>
-            {d === 'ramp' ? <RampGlyph /> : <DepthPips n={i} />}
-            <span>{DEPTH_NAMES[d]}</span>
-          </>
-        ),
-      }))}
+      options={DEPTH_SETTINGS.map((d) => ({ value: d, label: DEPTH_NAMES[d] }))}
     />
   );
 }
 
-export const TYPE_NAMES: Record<CardType, string> = {
-  talk: 'Talk',
-  predict: 'Predict',
-  wyr: 'Would you rather',
-  rank: 'Rank it',
-  wild: 'Wild cards',
-};
-
-export function TypeChips({ value, onChange }: { value: CardType[]; onChange: (t: CardType[]) => void }) {
+/** Pick any, but never none. */
+export function Chips<T extends string>({
+  label,
+  options,
+  names,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly T[];
+  names: Record<T, string>;
+  value: readonly T[];
+  onChange: (v: T[]) => void;
+}) {
   return (
-    <div className="chips" role="group" aria-label="Card types">
-      {CARD_TYPES.map((t) => {
-        const on = value.includes(t);
+    <div className="chips" role="group" aria-label={label}>
+      {options.map((o) => {
+        const on = value.includes(o);
         return (
           <button
-            key={t}
+            key={o}
             type="button"
             className="chip press"
             aria-pressed={on}
             onClick={() => {
-              const next = on ? value.filter((x) => x !== t) : [...value, t];
-              if (next.length) onChange(CARD_TYPES.filter((x) => next.includes(x)));
+              const next = on ? value.filter((x) => x !== o) : [...value, o];
+              if (next.length) onChange(options.filter((x) => next.includes(x)));
             }}
           >
-            <span className="dot" aria-hidden="true" />
-            {TYPE_NAMES[t]}
+            {names[o]}
           </button>
         );
       })}
@@ -127,36 +87,24 @@ export function TypeChips({ value, onChange }: { value: CardType[]; onChange: (t
   );
 }
 
-export const SCOPE_NAMES: Record<Scope, string> = { world: 'World', self: 'You', group: 'Us' };
-
-export function ScopeChips({ value, onChange }: { value: Scope[]; onChange: (s: Scope[]) => void }) {
+/** A labelled group of controls. */
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="chips" role="group" aria-label="Predictions about">
-      {SCOPES.map((s) => {
-        const on = value.includes(s);
-        return (
-          <button
-            key={s}
-            type="button"
-            className="chip chip-sm press"
-            aria-pressed={on}
-            onClick={() => {
-              const next = on ? value.filter((x) => x !== s) : [...value, s];
-              if (next.length) onChange(SCOPES.filter((x) => next.includes(x)));
-            }}
-          >
-            {SCOPE_NAMES[s]}
-          </button>
-        );
-      })}
+    <div className="field">
+      <div className="field-label">
+        <span>{label}</span>
+        {hint && <span className="field-hint">{hint}</span>}
+      </div>
+      {children}
     </div>
   );
 }
 
+/** A full-width row with a switch on the right. */
 export function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => onChange(!on)}>
-      {children}
+    <button type="button" role="switch" aria-checked={on} className="row" onClick={() => onChange(!on)}>
+      <span>{children}</span>
       <span className="track" aria-hidden="true">
         <span className="knob" />
       </span>
@@ -164,15 +112,13 @@ export function Switch({ on, onChange, children }: { on: boolean; onChange: (v: 
   );
 }
 
-export function ProbLabel() {
-  return (
-    <span>
-      <span className="math">P</span>(x) thinking
-    </span>
-  );
-}
+/** Past the edge, the sheet follows less and less. */
+const rubberband = (over: number, dim: number, c = 0.55) => (over * dim * c) / (dim + c * Math.abs(over));
 
-/** Bottom sheet with a scrim. Escape and scrim-tap close it. */
+/**
+ * Bottom sheet with a scrim. Drag the handle down (or flick it), tap the
+ * scrim, or press Escape to close.
+ */
 export function Sheet({
   open,
   onClose,
@@ -185,17 +131,59 @@ export function Sheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y0: number; t0: number; hist: { y: number; t: number }[] } | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      prev?.focus?.();
+      prev?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
+
+  // After a drag, hand the sheet back to CSS in the same frame the state
+  // changes, so it carries on from where the finger left it.
+  const settle = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.transition = '';
+    el.style.transform = '';
+  };
+  useLayoutEffect(settle, [open]);
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current || !ref.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, y0: e.clientY, t0: e.timeStamp, hist: [] };
+    ref.current.style.transition = 'none';
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = ref.current;
+    if (!d || !el || e.pointerId !== d.id) return;
+    const dy = e.clientY - d.y0;
+    d.hist.push({ y: e.clientY, t: e.timeStamp });
+    if (d.hist.length > 6) d.hist.shift();
+    el.style.transform = `translateY(${dy > 0 ? dy : rubberband(dy, el.offsetHeight)}px)`;
+  };
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = ref.current;
+    if (!d || !el || e.pointerId !== d.id) return;
+    drag.current = null;
+    const dy = e.clientY - d.y0;
+    const a = d.hist.find((p) => e.timeStamp - p.t < 100) ?? { y: d.y0, t: d.t0 };
+    const v = (e.clientY - a.y) / Math.max(1, e.timeStamp - a.t); // px per ms, down is positive
+    // far enough, or fast enough: a quick flick should do it
+    const close = e.type !== 'pointercancel' && (dy > Math.min(el.offsetHeight * 0.25, 140) || (v > 0.4 && dy > 12));
+    if (close) onClose();
+    else settle();
+  };
+
   return (
     <>
       <div className="scrim" data-open={open} onClick={onClose} aria-hidden="true" />
@@ -210,10 +198,17 @@ export function Sheet({
         tabIndex={-1}
         inert={!open}
       >
-        <div className="sheet-inner">
-          <div className="grabber" aria-hidden="true" />
-          {children}
+        <div
+          className="sheet-grab"
+          aria-hidden="true"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+        >
+          <i />
         </div>
+        <div className="sheet-body">{children}</div>
       </div>
     </>
   );

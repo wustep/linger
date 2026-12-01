@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Deck, type DeckItem } from '../components/Deck';
 import { CardBack, CardFront, IntroBack, IntroFront } from '../components/Faces';
-import { DepthDial, ProbLabel, ScopeChips, Sheet, Switch, TypeChips } from '../components/Controls';
-import { ArrowRight, ChevronLeft, Sliders, Undo } from '../components/Icons';
+import { ArrowRight, ChevronLeft, Shuffle, Sliders, Undo } from '../components/Icons';
+import { DeckOptions, OptionsSheet, isTuned } from '../components/Options';
 import type { Card } from '../data/schema';
 import type { DepthSetting, Filters } from '../lib/deck';
 import { cardToString } from '../lib/phrasing';
@@ -76,7 +76,7 @@ export function Play(p: Props) {
     act('pass');
     setFlipped(false);
     setSession(pass(session));
-    say('Passed. You owe one — it’ll come back.');
+    say('Passed. You owe one.');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, done, isIntro, goNext, say]);
   const flip = useCallback(() => {
@@ -163,18 +163,20 @@ export function Play(p: Props) {
     session.filters.depth === 'light' ? 'medium' : session.filters.depth === 'medium' ? 'deep' : null;
 
   const label = card ? cardToString(card, prefs.prob) : isIntro ? 'How to play' : 'End of the deck';
+  // the sheet shows this deck's depth: tonight's deck ramps whatever the home setting says
+  const tuning: Prefs = { ...prefs, depth: session.filters.depth };
 
   return (
     <div className="play">
       <header className="play-head">
-        <button className="icon-btn press" onClick={p.onExit} aria-label="Back to decks">
+        <button className="icon-btn" onClick={p.onExit} aria-label="Back to decks">
           <ChevronLeft />
         </button>
-        <div className="play-title">
-          <strong>{p.title}</strong>
-          <span>{done ? `${total} cards` : isIntro ? 'Rules' : `${played + 1} of ${total}`}</span>
-        </div>
-        <button className="icon-btn press" onClick={() => setSheet(true)} aria-label="Tune the deck">
+        <p className="where">
+          {p.title}
+          {!isIntro && <span>{done ? 'Done' : `${played + 1} of ${total}`}</span>}
+        </p>
+        <button className="icon-btn" onClick={() => setSheet(true)} aria-label="Options" data-dot={isTuned(tuning)}>
           <Sliders />
         </button>
       </header>
@@ -196,18 +198,18 @@ export function Play(p: Props) {
               <h2>That’s the deck.</h2>
               <p>
                 {owedCount
-                  ? `${owedCount} card${owedCount > 1 ? 's' : ''} still owed. Pay up next time.`
+                  ? `${owedCount} still owed. Pay up next time.`
                   : `${total} cards. Nicely done.`}
               </p>
               {deeper && (
-                <button className="btn btn-ember press" onClick={() => setDepth(deeper)}>
+                <button className="btn btn-primary press" onClick={() => setDepth(deeper)}>
                   Go deeper
                 </button>
               )}
-              <button className="btn btn-primary press" onClick={p.onReshuffle}>
-                Shuffle a new deck
+              <button className={`btn press ${deeper ? 'btn-quiet' : 'btn-primary'}`} onClick={p.onReshuffle}>
+                Shuffle again
               </button>
-              <button className="btn btn-ghost press" onClick={p.onExit}>
+              <button className="btn btn-text press" onClick={p.onExit}>
                 Pick another deck
               </button>
             </div>
@@ -222,68 +224,46 @@ export function Play(p: Props) {
       </main>
 
       <footer className="play-foot">
-        <DepthDial value={session.filters.depth} onChange={setDepth} />
-        <div className="actions">
-          <button className="btn btn-ghost round press" onClick={goBack} disabled={session.pos === 0} aria-label="Previous card">
-            <Undo />
-          </button>
-          <button className="btn btn-ghost press" onClick={goPass} disabled={done}>
-            Pass
-            {owedCount > 0 && (
-              <span className="owed-count" aria-label={`${owedCount} owed`}>
-                {owedCount}
-              </span>
-            )}
-          </button>
-          <button className="btn btn-primary press" onClick={() => goNext(-1)} disabled={done}>
-            Next <ArrowRight />
-          </button>
-        </div>
-        <div className="keys" aria-hidden="true">
-          <span>
-            <kbd>→</kbd>next
-          </span>
-          <span>
-            <kbd>←</kbd>back
-          </span>
-          <span>
-            <kbd>F</kbd>flip
-          </span>
-          <span>
-            <kbd>P</kbd>pass
-          </span>
-        </div>
-      </footer>
-
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="Tune the deck">
-        <h2>Tune the deck</h2>
-        <div className="tray-row">
-          <span className="eyebrow">Card types</span>
-          <TypeChips value={prefs.types} onChange={(types) => changeFilters({ types })} />
-        </div>
-        {prefs.types.includes('predict') && (
-          <div className="tray-row">
-            <span className="eyebrow">Predictions about</span>
-            <ScopeChips value={prefs.scopes} onChange={(scopes) => changeFilters({ scopes })} />
+        {!done && (
+          <div className="actions">
+            <button className="icon-btn" onClick={goBack} disabled={session.pos === 0} aria-label="Previous card">
+              <Undo />
+            </button>
+            <button className="btn btn-quiet press" onClick={goPass}>
+              Pass
+              {owedCount > 0 && (
+                <span className="count" aria-label={`${owedCount} owed`}>
+                  {owedCount}
+                </span>
+              )}
+            </button>
+            <button className="btn btn-primary press" onClick={() => goNext(-1)}>
+              Next <ArrowRight />
+            </button>
           </div>
         )}
-        <div className="row-between">
-          <Switch on={prefs.prob} onChange={(prob) => changeFilters({ prob })}>
-            <ProbLabel />
-          </Switch>
-        </div>
-        <p className="small">
-          Turns predictions into P(event) and E[number], and asks you to explain why.
-        </p>
-        <div className="row-between">
-          <Switch on={prefs.three} onChange={(three) => setPrefs({ ...prefs, three })}>
-            <span>3D cards</span>
-          </Switch>
-        </div>
-        <button className="btn btn-ghost press" onClick={p.onReshuffle}>
-          Reshuffle this deck
-        </button>
-      </Sheet>
+      </footer>
+
+      <OptionsSheet
+        open={sheet}
+        onClose={() => setSheet(false)}
+        prob={prefs.types.includes('predict') ? { on: prefs.prob, onChange: (prob) => changeFilters({ prob }) } : undefined}
+        actions={
+          <button
+            type="button"
+            className="row"
+            onClick={() => {
+              setSheet(false);
+              p.onReshuffle();
+            }}
+          >
+            <span>Reshuffle</span>
+            <Shuffle width={18} height={18} />
+          </button>
+        }
+      >
+        <DeckOptions prefs={tuning} onChange={(patch) => (patch.depth ? setDepth(patch.depth) : changeFilters(patch))} />
+      </OptionsSheet>
     </div>
   );
 }

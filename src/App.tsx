@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Sheet } from './components/Controls';
+import { useCallback, useEffect, useMemo } from 'react';
+import { type AppMenu, AppMenuContext } from './components/Options';
 import { CATEGORY_BY_ID } from './data/categories';
 import { ALL_CARDS } from './data/cards';
 import { CATEGORY_IDS, type CategoryId } from './data/schema';
@@ -81,7 +81,20 @@ export function App() {
     cleanHotSeatSettings,
   );
   const hotSeen = useSeen('hotseat-seen');
-  const [help, setHelp] = useState(false);
+
+  const menu: AppMenu = useMemo(
+    () => ({
+      three: prefs.three,
+      setThree: (three) => setPrefs((p) => ({ ...p, three })),
+      played: seen.count + triviaSeen.count + hotSeen.count,
+      forget: () => {
+        seen.reset();
+        triviaSeen.reset();
+        hotSeen.reset();
+      },
+    }),
+    [prefs.three, setPrefs, seen.count, seen.reset, triviaSeen.count, triviaSeen.reset, hotSeen.count, hotSeen.reset],
+  );
 
   // warm up the 3D deck while people are still picking, so the first deal is instant
   useEffect(() => {
@@ -156,8 +169,9 @@ export function App() {
     if (!tonightSession || !tonight) return null;
     const total = tonightSession.order.length;
     return {
-      label: tonight.cats.map((c) => CATEGORY_BY_ID[c].name).join(' · '),
-      progress: total ? tonightSession.pos / total : 0,
+      label: tonight.cats.map((c) => CATEGORY_BY_ID[c].name).join(', '),
+      pos: tonightSession.pos,
+      total,
       done: isDone(tonightSession),
     };
   }, [tonightSession, tonight]);
@@ -225,7 +239,6 @@ export function App() {
         onStart={startHot}
         onContinue={() => go('/hotseat/play')}
         onMode={onMode}
-        onHelp={() => setHelp(true)}
       />
     );
   } else if (route === '/trivia/play' && trivia) {
@@ -245,7 +258,6 @@ export function App() {
   } else if (route === '/trivia') {
     screen = (
       <TriviaHome
-        cards={ALL_TRIVIA}
         players={players}
         onAddPlayer={(name) => setPlayers((ps) => addPlayer(ps, name, newSeed()))}
         onRemovePlayer={(id) => setPlayers((ps) => removePlayer(ps, id))}
@@ -255,7 +267,6 @@ export function App() {
         onStart={startTrivia}
         onContinue={() => go('/trivia/play')}
         onMode={onMode}
-        onHelp={() => setHelp(true)}
       />
     );
   } else {
@@ -272,49 +283,12 @@ export function App() {
         }}
         onBuildTonight={() => go('/tonight')}
         onMode={onMode}
-        onHelp={() => setHelp(true)}
         playedOnce={playedOnce}
       />
     );
   }
 
-  return (
-    <>
-      {screen}
-      <Sheet open={help} onClose={() => setHelp(false)} title="How to play">
-        <h2>How to play</h2>
-        <div className="help">
-          <h3>Conversation</h3>
-          <ol>
-            <li>Pick a deck. Pass one phone around.</li>
-            <li>Whoever holds it reads the card out loud and answers.</li>
-            <li>Tap the card for a follow-up. Swipe for the next one.</li>
-            <li>Pass if you must — you owe one, and it comes back.</li>
-            <li>Turn the depth dial as the night goes on.</li>
-          </ol>
-          <h3>Hot Seat</h3>
-          <ol>
-            <li>One person sits in the hot seat. Someone reads each card to them.</li>
-            <li>One pass per turn. You get a different question instead.</li>
-            <li>The room asks the last question. Then the seat moves on.</li>
-          </ol>
-          <h3>Trivia</h3>
-          <ol>
-            <li>The host reads the question. Everyone guesses out loud.</li>
-            <li>Tap Reveal. Tap whoever was closest — that’s a point.</li>
-          </ol>
-          <p className="small">
-            Nothing leaves this device. {seen.count} cards played here.{' '}
-            {seen.count > 0 && (
-              <button className="link-btn" onClick={seen.reset}>
-                Forget them
-              </button>
-            )}
-          </p>
-        </div>
-      </Sheet>
-    </>
-  );
+  return <AppMenuContext.Provider value={menu}>{screen}</AppMenuContext.Provider>;
 }
 
 type Prefs = typeof DEFAULT_PREFS;

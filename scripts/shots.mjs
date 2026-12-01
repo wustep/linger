@@ -1,36 +1,38 @@
 /**
  * Screenshots for the README / PR. Run the dev server, then:
- *   node scripts/shots.mjs http://localhost:5173 shots            # everything
- *   node scripts/shots.mjs http://localhost:5173 shots hotseat    # just Hot Seat
+ *   node scripts/shots.mjs http://localhost:5173 shots
  * Needs Playwright (npx playwright install chromium) — not a project dependency.
+ * Shots are saved at 2x. The desktop ones in shots/ are scaled down to 1600px wide.
  */
 import { mkdirSync } from 'node:fs';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
 const out = process.argv[3] ?? 'shots';
-const only = process.argv[4];
 mkdirSync(out, { recursive: true });
 
 const { chromium } = await import('playwright');
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-export async function run(page, opts) {
-  if (only !== 'hotseat') await conversationAndTrivia(page, opts);
-  await hotSeat(page, opts);
-}
-
-async function conversationAndTrivia(page, { base, out, desktop = false }) {
-  const tag = desktop ? 'desktop' : 'phone';
-  const shot = (name) => page.screenshot({ path: `${out}/${tag}-${name}.png` });
+async function run(page, tag) {
   const wait = (ms) => page.waitForTimeout(ms);
+  const shot = async (name) => {
+    await page.evaluate(() => document.activeElement?.blur());
+    await wait(150);
+    await page.screenshot({ path: `${out}/${tag}-${name}.jpg`, type: 'jpeg', quality: 88 });
+  };
+  const key = async (k, ms = 1400) => {
+    await page.keyboard.press(k);
+    await wait(ms);
+  };
 
+  /* ── Conversation ── */
   await page.goto(`${base}/`);
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${base}/`);
   await wait(900);
   await shot('01-home');
 
-  // seed a deck with one of each type up front
+  // a deck with one of each card type up front, four players, a trivia game
   await page.evaluate(async () => {
     const { ALL_CARDS } = await import('/src/data/cards/index.ts');
     const { ALL_TRIVIA } = await import('/src/data/trivia/cards.ts');
@@ -38,12 +40,11 @@ async function conversationAndTrivia(page, { base, out, desktop = false }) {
     const picks = [
       find((c) => c.type === 'talk' && c.text.startsWith('What role do you play in this group')),
       find((c) => c.type === 'predict' && c.text.includes('AGI')),
-      find((c) => c.type === 'predict' && c.prob.e && c.text.includes('moved cities')),
       find((c) => c.type === 'wyr' && c.a.startsWith('A dragon')),
       find((c) => c.type === 'rank' && c.prompt === 'Best sound'),
       find((c) => c.type === 'wild' && c.text.includes('quietly great at')),
     ];
-    const rest = ALL_CARDS.filter((c) => !picks.includes(c.id) && c.cats[0] === 'friends').map((c) => c.id);
+    const rest = ALL_CARDS.filter((c) => !picks.includes(c.id) && c.cats[0] === 'friends').slice(0, 20).map((c) => c.id);
     const filters = { cats: 'all', types: ['talk', 'predict', 'wyr', 'rank', 'wild'], scopes: ['world', 'self', 'group'], depth: 'ramp' };
     const session = { key: 'all', filters, seed: 'shots', order: [...picks, ...rest], pos: 0, owed: [] };
     localStorage.setItem('linger:sessions', JSON.stringify({ all: session }));
@@ -64,11 +65,11 @@ async function conversationAndTrivia(page, { base, out, desktop = false }) {
 
   await page.goto(`${base}/#/play`);
   await page.reload();
-  await wait(2200);
+  await wait(2400);
   await shot('02-talk');
 
   // drag halfway: the card lifts and turns, the next card's back shows
-  const box = await page.locator('.stack.hit').boundingBox();
+  const box = await page.locator('.stack').boundingBox();
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
@@ -84,85 +85,51 @@ async function conversationAndTrivia(page, { base, out, desktop = false }) {
   await wait(900);
 
   // flip: mid-turn, then the back with its follow-up
-  await page.keyboard.press('f');
-  await wait(70);
+  await key('f', 70);
   await shot('04-mid-flip');
-  await wait(1100);
+  await wait(1200);
   await shot('05-back');
-  await page.keyboard.press('f');
-  await wait(900);
+  await key('f', 900);
 
-  // predict: plain, then probabilistic
-  await page.keyboard.press('ArrowRight');
-  await wait(1300);
-  await page.evaluate(() => {
-    const p = JSON.parse(localStorage.getItem('linger:prefs') ?? '{}');
-    return p;
-  });
-  await shot('06-predict-plain');
-  await page.locator('.ov-front[data-leaving="false"] [role="radio"]', { hasText: '(x)' }).click();
+  await key('ArrowRight');
+  await shot('06-predict');
+  await page.getByRole('button', { name: 'Probabilistic phrasing' }).click();
   await wait(500);
   await shot('07-predict-prob');
-  await page.keyboard.press('ArrowRight');
-  await wait(1300);
-  await shot('08-predict-expected');
-  await page.keyboard.press('ArrowRight');
-  await wait(1300);
-  await shot('09-would-you-rather');
-  await page.keyboard.press('ArrowRight');
-  await wait(1300);
-  await shot('10-rank');
-  await page.keyboard.press('ArrowRight');
-  await wait(1300);
-  await shot('11-wild');
+  await page.getByRole('button', { name: 'Probabilistic phrasing' }).click();
+  await key('ArrowRight');
+  await shot('08-would-you-rather');
+  await key('ArrowRight');
+  await shot('09-rank');
+  await key('ArrowRight');
+  await shot('10-wild');
+  await page.getByRole('button', { name: 'Options' }).click();
+  await wait(800);
+  await shot('11-options');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await wait(400);
+  await shot('12-how-to-play');
+  await key('Escape', 500);
 
   await page.goto(`${base}/#/tonight`);
-  await wait(700);
-  await shot('12-tonight');
+  await wait(800);
+  await shot('13-tonight');
 
+  /* ── Trivia ── */
   await page.goto(`${base}/#/trivia`);
-  await wait(700);
-  await shot('13-trivia-setup');
+  await wait(800);
+  await shot('14-trivia-setup');
   await page.goto(`${base}/#/trivia/play`);
   await page.reload();
-  await wait(2200);
-  await shot('14-trivia-question');
-  await page.getByRole('button', { name: 'Reveal' }).click();
-  await wait(1300);
-  await page.getByRole('button', { name: /Priya/ }).click();
-  await wait(400);
-  await shot('15-trivia-who-won');
-}
+  await wait(2400);
+  await shot('15-trivia-question');
+  await key('f');
+  await key('3', 500);
+  await shot('16-trivia-who-won');
 
-async function hotSeat(page, { base, out, desktop = false }) {
-  const tag = desktop ? 'desktop' : 'phone';
-  const wait = (ms) => page.waitForTimeout(ms);
-  const shot = async (name) => {
-    await page.evaluate(() => document.activeElement?.blur());
-    await wait(150);
-    await page.screenshot({ path: `${out}/${tag}-${name}.png` });
-  };
-  const next = async () => {
-    await page.locator('.play-foot .btn-primary').click();
-    await wait(2000);
-  };
-
-  await page.goto(`${base}/`);
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('linger:played', 'true');
-  });
-  await page.reload();
-  await wait(700);
-  await shot('16-home-modes');
-
-  await page.getByRole('radio', { name: 'Hot Seat' }).click();
-  for (const n of ['Maya', 'Theo', 'Priya', 'Sam']) {
-    await page.getByLabel('Player name').fill(n);
-    await page.getByLabel('Player name').press('Enter');
-  }
-  await page.getByLabel('Player name').blur();
-  await wait(400);
+  /* ── Hot Seat ── */
+  await page.goto(`${base}/#/hotseat`);
+  await wait(800);
   await shot('17-hotseat-setup');
 
   // a turn with a light card, a deep card, then the room
@@ -184,33 +151,28 @@ async function hotSeat(page, { base, out, desktop = false }) {
   });
   await page.goto(`${base}/#/hotseat/play`);
   await page.reload();
-  await wait(2300);
+  await wait(2400);
   await shot('18-hotseat-seat');
-  await page.getByRole('button', { name: /take the seat/ }).click();
-  await wait(1400);
+  await key('ArrowRight', 1600);
   await shot('19-hotseat-question');
-  await next();
-  await shot('20-hotseat-deep');
-  await page.keyboard.press('f');
-  await wait(1200);
-  await shot('21-hotseat-follow-up');
-  await page.keyboard.press('f');
-  await wait(900);
-  await next();
-  await shot('22-hotseat-room');
-  await next();
-  await shot('23-hotseat-next-seat');
+  await key('ArrowRight', 1600);
+  await key('f', 1300);
+  await shot('20-hotseat-follow-up');
+  await key('f', 900);
+  await key('ArrowRight', 1600);
+  await shot('21-hotseat-room');
 }
 
 for (const desktop of [false, true]) {
   const ctx = await browser.newContext(
     desktop
       ? { viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2 }
-      : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+      : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   );
   const page = await ctx.newPage();
-  page.on('console', (m) => m.type() === 'error' && console.error(`[${desktop ? 'desktop' : 'phone'}] ${m.text()}`));
-  await run(page, { base, out, desktop });
+  const tag = desktop ? 'desktop' : 'phone';
+  page.on('console', (m) => m.type() === 'error' && console.error(`[${tag}] ${m.text()}`));
+  await run(page, tag);
   await ctx.close();
 }
 await browser.close();
